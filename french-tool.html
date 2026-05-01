@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>French Reader + English Translator</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f6f8fb; margin:0; color:#16202a; }
+    .wrap { max-width: 860px; margin: 40px auto; padding: 0 18px; }
+    .card { background:#fff; border:1px solid #dfe6ee; border-radius:14px; padding:22px; }
+    textarea { width:100%; min-height:140px; padding:12px; border:1px solid #dfe6ee; border-radius:10px; font:inherit; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; }
+    button { border:0; border-radius:10px; padding:10px 14px; font-weight:700; cursor:pointer; }
+    .primary{ background:#1f4f82; color:#fff; }
+    .secondary{ background:#eef4fa; color:#173c63; }
+    .status{ color:#5f6b7a; margin-top:8px; }
+    a{ color:#1f4f82; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>French Reader + English Translator</h1>
+    <p>Paste French text below, then hear it read aloud and translate it to English.</p>
+
+    <div class="card">
+      <label for="frenchInput"><strong>French text</strong></label>
+      <textarea id="frenchInput" placeholder="Ex: Bonjour, je m'appelle Soroush."></textarea>
+
+      <div class="actions">
+        <button class="primary" id="speakFrenchBtn" type="button">Speak French</button>
+        <button class="secondary" id="translateBtn" type="button">Translate to English</button>
+        <button class="secondary" id="stopBtn" type="button">Stop Audio</button>
+      </div>
+
+      <label for="englishOutput"><strong>English translation</strong></label>
+      <textarea id="englishOutput" readonly placeholder="English translation will appear here..."></textarea>
+      <div class="status" id="toolStatus">Ready.</div>
+    </div>
+
+    <p><a href="index.html#french-tool">Or use the embedded version on the homepage</a></p>
+  </div>
+
+  <script>
+    const frenchInput = document.getElementById('frenchInput');
+    const englishOutput = document.getElementById('englishOutput');
+    const statusEl = document.getElementById('toolStatus');
+
+    function setStatus(message) { statusEl.textContent = message; }
+    function getFrenchVoice() {
+      const voices = window.speechSynthesis.getVoices();
+      return voices.find(v => v.lang.toLowerCase().startsWith('fr')) || null;
+    }
+    function speakFrenchText(text) {
+      if (!('speechSynthesis' in window)) return setStatus('Speech synthesis is not supported in this browser.');
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'fr-FR';
+      const v = getFrenchVoice();
+      if (v) u.voice = v;
+      u.onstart = () => setStatus('Reading in French...');
+      u.onend = () => setStatus('Finished reading.');
+      u.onerror = () => setStatus('Could not read the text aloud.');
+      window.speechSynthesis.speak(u);
+    }
+    async function translateFrenchToEnglish(text) {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Translation request failed.');
+      const data = await response.json();
+      return (data[0] || []).map(chunk => chunk[0]).join('');
+    }
+
+    document.getElementById('speakFrenchBtn').addEventListener('click', () => {
+      const text = frenchInput.value.trim();
+      if (!text) return setStatus('Please enter French text first.');
+      speakFrenchText(text);
+    });
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        setStatus('Audio stopped.');
+      }
+    });
+    document.getElementById('translateBtn').addEventListener('click', async () => {
+      const text = frenchInput.value.trim();
+      if (!text) return setStatus('Please enter French text first.');
+      englishOutput.value = '';
+      setStatus('Translating to English...');
+      try {
+        englishOutput.value = await translateFrenchToEnglish(text);
+        setStatus('Translation complete.');
+      } catch {
+        setStatus('Translation failed. Check your connection and try again.');
+      }
+    });
+  </script>
+</body>
+</html>

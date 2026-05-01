@@ -266,6 +266,36 @@
       margin-bottom: 10px;
     }
 
+
+
+    .tool-grid {
+      display: grid;
+      gap: 18px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font: inherit;
+      resize: vertical;
+    }
+
+    .tool-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .status {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
     .footer {
       padding: 28px 0 50px;
       color: var(--muted);
@@ -302,6 +332,7 @@
         <a href="#about">About</a>
         <a href="#research">Research</a>
         <a href="#projects">Projects</a>
+        <a href="#french-tool">French Tool</a>
         <a href="#contact">Contact</a>
       </div>
     </div>
@@ -453,6 +484,34 @@
       </div>
     </section>
 
+
+
+    <section id="french-tool">
+      <div class="container">
+        <div class="section-head">
+          <h2>French Reader + English Translator</h2>
+          <p>
+            Paste French text and this tool will read it aloud with a French voice and translate it into English.
+          </p>
+        </div>
+
+        <div class="card tool-grid">
+          <label for="frenchInput"><strong>French text</strong></label>
+          <textarea id="frenchInput" placeholder="Ex: Bonjour, je m'appelle Soroush et je travaille sur l'optimisation."></textarea>
+
+          <div class="tool-actions">
+            <button class="btn btn-primary" id="speakFrenchBtn" type="button">Speak French</button>
+            <button class="btn btn-secondary" id="translateBtn" type="button">Translate to English</button>
+            <button class="btn btn-secondary" id="stopBtn" type="button">Stop Audio</button>
+          </div>
+
+          <label for="englishOutput"><strong>English translation</strong></label>
+          <textarea id="englishOutput" readonly placeholder="English translation will appear here..."></textarea>
+          <div class="status" id="toolStatus">Ready.</div>
+        </div>
+      </div>
+    </section>
+
     <section id="contact">
       <div class="container">
         <div class="section-head">
@@ -474,6 +533,92 @@
   <div class="container footer">
     © 2026 Soroush Safavi
   </div>
+
+
+  <script>
+    const frenchInput = document.getElementById('frenchInput');
+    const englishOutput = document.getElementById('englishOutput');
+    const statusEl = document.getElementById('toolStatus');
+    const speakBtn = document.getElementById('speakFrenchBtn');
+    const translateBtn = document.getElementById('translateBtn');
+    const stopBtn = document.getElementById('stopBtn');
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function getFrenchVoice() {
+      const voices = window.speechSynthesis.getVoices();
+      return voices.find(v => v.lang.toLowerCase().startsWith('fr')) || null;
+    }
+
+    function speakFrenchText(text) {
+      if (!('speechSynthesis' in window)) {
+        setStatus('Speech synthesis is not supported in this browser.');
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'fr-FR';
+      const voice = getFrenchVoice();
+      if (voice) utterance.voice = voice;
+      utterance.rate = 1;
+
+      utterance.onstart = () => setStatus('Reading in French...');
+      utterance.onend = () => setStatus('Finished reading.');
+      utterance.onerror = () => setStatus('Could not read the text aloud.');
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    async function translateFrenchToEnglish(text) {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Translation request failed.');
+      const data = await response.json();
+      return (data[0] || []).map(chunk => chunk[0]).join('');
+    }
+
+    speakBtn.addEventListener('click', () => {
+      const text = frenchInput.value.trim();
+      if (!text) {
+        setStatus('Please enter French text first.');
+        return;
+      }
+      speakFrenchText(text);
+    });
+
+    stopBtn.addEventListener('click', () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        setStatus('Audio stopped.');
+      }
+    });
+
+    translateBtn.addEventListener('click', async () => {
+      const text = frenchInput.value.trim();
+      if (!text) {
+        setStatus('Please enter French text first.');
+        return;
+      }
+
+      setStatus('Translating to English...');
+      englishOutput.value = '';
+
+      try {
+        const translation = await translateFrenchToEnglish(text);
+        englishOutput.value = translation;
+        setStatus('Translation complete.');
+      } catch (error) {
+        setStatus('Translation failed. Check your connection and try again.');
+      }
+    });
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {};
+    }
+  </script>
 
 </body>
 </html>
